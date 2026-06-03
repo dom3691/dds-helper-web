@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 
@@ -7,6 +7,15 @@ export interface HelperResponse {
   excptn?: string;
   status?: boolean;
   [key: string]: unknown;
+}
+
+export interface ApiErrorResponse {
+  statusCode?: number;
+  title?: string;
+  message?: string;
+  traceId?: string;
+  detail?: string;
+  errors?: Record<string, string[]>;
 }
 
 export interface LoginResponse extends HelperResponse {
@@ -175,6 +184,39 @@ export class DdsApiService {
     return this.http.post<HelperResponse>(`${this.baseUrl}/PostingErrors/DoRemoveTripIDForCTES`, payload);
   }
 
+  getErrorMessage(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) {
+      return 'An unexpected UI error occurred. Please try again.';
+    }
+
+    if (error.status === 0) {
+      return 'The DDS Helper API is not reachable. Please confirm the backend is running and the API URL is correct.';
+    }
+
+    const payload = error.error as ApiErrorResponse | string | null;
+
+    if (typeof payload === 'string' && payload.trim()) {
+      return payload;
+    }
+
+    if (payload && typeof payload === 'object') {
+      const validationErrors = this.flattenValidationErrors(payload.errors);
+      if (validationErrors) {
+        return validationErrors;
+      }
+
+      if (payload.message) {
+        return this.withTraceId(payload.message, payload.traceId);
+      }
+
+      if (payload.title) {
+        return this.withTraceId(payload.title, payload.traceId);
+      }
+    }
+
+    return `Request failed with status ${error.status}. Please try again.`;
+  }
+
   private saveSession(session: UserSession): void {
     localStorage.setItem(this.sessionKey, JSON.stringify(session));
     this.sessionSubject.next(session);
@@ -192,5 +234,20 @@ export class DdsApiService {
       localStorage.removeItem(this.sessionKey);
       return null;
     }
+  }
+
+  private flattenValidationErrors(errors: Record<string, string[]> | undefined): string {
+    if (!errors) {
+      return '';
+    }
+
+    return Object.values(errors)
+      .flat()
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  private withTraceId(message: string, traceId: string | undefined): string {
+    return traceId ? `${message} Trace ID: ${traceId}` : message;
   }
 }

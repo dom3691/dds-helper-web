@@ -96,6 +96,7 @@ export class AppComponent {
 
   activeTab = signal<OperationTab>('swap');
   toast = signal('');
+  toastIsError = signal(false);
   loginToast = signal('');
   isSubmitting = signal(false);
   isLoggingIn = signal(false);
@@ -176,6 +177,7 @@ export class AppComponent {
   setTab(tab: OperationTab): void {
     this.activeTab.set(tab);
     this.toast.set('');
+    this.toastIsError.set(false);
   }
 
   login(): void {
@@ -190,18 +192,23 @@ export class AppComponent {
         }
 
         this.loginToast.set('');
+        this.toastIsError.set(false);
         this.toast.set(`Welcome ${response.username || this.loginForm.username}.`);
       },
-      error: () => this.loginToast.set('Unable to reach DDS Helper API. Please confirm the backend is running.')
+      error: (error) => this.loginToast.set(this.api.getErrorMessage(error))
     });
   }
 
   logout(): void {
     this.api.logout().subscribe({
-      next: () => this.toast.set('You have been logged out.'),
-      error: () => {
+      next: () => {
+        this.toastIsError.set(false);
+        this.toast.set('You have been logged out.');
+      },
+      error: (error) => {
         this.api.clearSession();
-        this.toast.set('You have been logged out locally.');
+        this.toastIsError.set(true);
+        this.toast.set(this.api.getErrorMessage(error));
       }
     });
   }
@@ -209,16 +216,19 @@ export class AppComponent {
   submitOperation(): void {
     if (!this.session()) {
       this.toast.set('Please log in before running an operation.');
+      this.toastIsError.set(true);
       return;
     }
 
     this.isSubmitting.set(true);
     this.buildRequest().pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
       next: (response: HelperResponse) => {
+        this.toastIsError.set(!response.status);
         this.toast.set(response.msg || response.excptn || (response.status ? 'Operation completed successfully.' : 'Operation failed.'));
       },
-      error: () => {
-        this.toast.set('Unable to reach DDS Helper API. Please confirm the backend is running.');
+      error: (error) => {
+        this.toastIsError.set(true);
+        this.toast.set(this.api.getErrorMessage(error));
       }
     });
   }
@@ -238,6 +248,7 @@ export class AppComponent {
       TrxSwapPicking: false
     };
     this.toast.set('');
+    this.toastIsError.set(false);
   }
 
   requiresAtc(): boolean {
