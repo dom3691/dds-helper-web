@@ -1,0 +1,267 @@
+<main *ngIf="!session()" class="login-shell">
+  <section class="login-card">
+    <div class="login-brand">
+      <img src="assets/dangote-logo.png" alt="Dangote logo">
+      <p>Dispatch & Delivery System</p>
+      <h1>DDS Helper</h1>
+      <span>Sign in to continue to the operations console.</span>
+    </div>
+
+    <form class="login-form" (ngSubmit)="login()">
+      <label>
+        <span>Username</span>
+        <input [(ngModel)]="loginForm.username" name="username" autocomplete="username" placeholder="Enter username" autofocus>
+      </label>
+
+      <label>
+        <span>Password</span>
+        <input [(ngModel)]="loginForm.password" name="password" type="password" autocomplete="current-password" placeholder="Enter password">
+      </label>
+
+      <button class="primary" type="submit" [disabled]="isLoggingIn()">
+        {{ isLoggingIn() ? 'Signing in...' : 'Login' }}
+      </button>
+
+      <p *ngIf="loginToast()" class="toast error">{{ loginToast() }}</p>
+    </form>
+  </section>
+</main>
+
+<main *ngIf="session()" class="app-shell">
+  <aside class="sidebar">
+    <section class="brand">
+      <img src="assets/dangote-logo.png" alt="Dangote logo">
+      <div class="brand-divider"></div>
+      <h1>DDS Helper</h1>
+      <p>Dispatch & Delivery<br>System</p>
+    </section>
+
+    <nav class="nav-list" aria-label="Main navigation">
+      <button *ngFor="let item of navItems; let first = first" [class.active]="first" type="button">
+        <span class="nav-icon" [attr.data-icon]="item.icon"></span>
+        {{ item.label }}
+      </button>
+    </nav>
+
+    <section class="system-status">
+      <span class="shield"></span>
+      <div>
+        <strong>System Status</strong>
+        <small>Status unavailable</small>
+      </div>
+    </section>
+
+    <footer class="sidebar-footer">
+      <span>&copy; {{ currentYear }} Dangote Cement</span>
+      <span>All rights reserved.</span>
+    </footer>
+  </aside>
+
+  <section class="workspace">
+    <header class="topbar">
+      <button class="menu-button" type="button" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+
+      <label class="search-box">
+        <span class="search-icon"></span>
+        <input type="search" placeholder="Search trips, ATC, drivers, vehicles...">
+        <kbd>Ctrl K</kbd>
+      </label>
+
+      <button class="plant-selector" type="button">
+        <span class="building-icon"></span>
+        {{ plantName() }}
+        <span class="chevron"></span>
+      </button>
+
+      <button class="notification" type="button" aria-label="Notifications">
+        <span class="bell"></span>
+        <b *ngIf="notificationCount() !== null">{{ notificationCount() }}</b>
+      </button>
+
+      <button class="profile" type="button">
+        <span>{{ userInitials() }}</span>
+        <div>
+          <strong>{{ profileName() }}</strong>
+          <small>{{ profileDetail() }}</small>
+        </div>
+        <span class="chevron"></span>
+      </button>
+
+      <button *ngIf="session()" class="ghost-button" type="button" (click)="logout()">Logout</button>
+    </header>
+
+    <section class="kpi-grid">
+      <article *ngFor="let item of kpis" class="kpi-card">
+        <span class="kpi-icon" [class]="item.tone" [attr.data-icon]="item.icon"></span>
+        <div>
+          <p>{{ item.title }}</p>
+          <strong>{{ item.value ?? '--' }}</strong>
+          <small *ngIf="item.delta" [class]="item.tone">{{ item.delta }}</small>
+          <small *ngIf="!item.delta" class="muted">No data loaded</small>
+        </div>
+      </article>
+    </section>
+
+    <section class="content-grid">
+      <div class="main-column">
+        <section class="panel operations-panel">
+          <header class="panel-header">
+            <div class="panel-title">
+              <span class="console-icon"></span>
+              <h2>Operations Console</h2>
+            </div>
+          </header>
+
+          <div class="tabs" role="tablist" aria-label="Operation type">
+            <button *ngFor="let tab of operationTabs" type="button" [class.active]="activeTab() === tab.id" (click)="setTab(tab.id)">
+              {{ tab.label }}
+            </button>
+          </div>
+
+          <form class="operation-form" (ngSubmit)="submitOperation()">
+            <label *ngIf="requiresAtc()">
+              <span>{{ activeTab() === 'swap' ? 'From ATC No.' : 'ATC No.' }}</span>
+              <input [(ngModel)]="form.atc" name="atc" placeholder="Enter ATC number">
+            </label>
+
+            <label *ngIf="activeTab() === 'swap'">
+              <span>To ATC No.</span>
+              <input [(ngModel)]="form.newATC" name="newATC" placeholder="Enter ATC number">
+            </label>
+
+            <label *ngIf="activeTab() === 'swap'">
+              <span>Reason for Swap</span>
+              <input [(ngModel)]="form.reason" name="reason" placeholder="Enter reason">
+            </label>
+
+            <label *ngIf="showTripId()">
+              <span>{{ activeTab() === 'online' ? 'Online Trip ID' : 'Trip ID' }}</span>
+              <input [(ngModel)]="form.trip_id" name="trip_id" placeholder="Enter trip ID">
+            </label>
+
+            <label *ngIf="activeTab() === 'driver'">
+              <span>Driver</span>
+              <input [(ngModel)]="form.driver" name="driver" placeholder="Enter driver">
+            </label>
+
+            <label *ngIf="activeTab() === 'destination'">
+              <span>Destination</span>
+              <input [(ngModel)]="form.destination" name="destination" placeholder="Enter destination">
+            </label>
+
+            <label *ngIf="activeTab() === 'receiver'">
+              <span>Receiver</span>
+              <input [(ngModel)]="form.receiver" name="receiver" placeholder="Enter receiver">
+            </label>
+
+            <label *ngIf="activeTab() === 'grade'">
+              <span>Grade</span>
+              <input [(ngModel)]="form.grade" name="grade" placeholder="Enter ATC grade">
+            </label>
+
+            <label *ngIf="activeTab() === 'swap'" class="checkbox-field">
+              <input [(ngModel)]="form.TrxSwapPicking" name="TrxSwapPicking" type="checkbox">
+              <span>Swap picking transaction</span>
+            </label>
+
+            <label>
+              <span>Vehicle No.</span>
+              <input [(ngModel)]="form.vehicle" name="vehicle" placeholder="Enter vehicle number">
+            </label>
+
+            <label>
+              <span>User ID</span>
+              <input [(ngModel)]="form.user_id" name="user_id" type="number" min="0">
+            </label>
+
+            <div class="form-note">
+              <span>i</span>
+              <p>Please ensure the ATC and trip details are valid and belong to the same plant before proceeding.</p>
+            </div>
+
+            <div class="form-actions">
+              <p *ngIf="toast()" class="toast" [class.error]="toast().includes('Unable') || toast().includes('failed') || toast().includes('Please log in')">{{ toast() }}</p>
+              <button class="secondary" type="button" (click)="resetForm()">Reset</button>
+              <button class="primary" type="submit" [disabled]="isSubmitting()">
+                {{ isSubmitting() ? 'Processing...' : activeTitle() }}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel activity-panel">
+          <header class="panel-header">
+            <div class="panel-title">
+              <span class="clock-icon"></span>
+              <h2>Recent Activity</h2>
+            </div>
+            <button class="ghost-button" type="button">View all</button>
+          </header>
+
+          <div class="activity-table" role="table">
+            <div class="table-row table-head" role="row">
+              <span>Time</span><span>Activity</span><span>Reference</span><span>Plant</span><span>User</span><span>Status</span>
+            </div>
+            <div *ngFor="let row of activity" class="table-row" role="row">
+              <span *ngFor="let cell of row; let last = last" [class.status-pill]="last" [class.resolved]="cell === 'Resolved'">
+                {{ cell }}
+              </span>
+            </div>
+            <p *ngIf="activity.length === 0" class="empty-state">No recent activity loaded.</p>
+          </div>
+        </section>
+      </div>
+
+      <aside class="right-column">
+        <section class="panel approval-panel">
+          <header class="panel-header">
+            <div class="panel-title">
+              <span class="clipboard-icon"></span>
+              <h2>Approval Queue</h2>
+            </div>
+            <span class="count-badge">{{ approvals.length }}</span>
+          </header>
+
+          <article *ngFor="let item of approvals" class="approval-card" [class]="item.tone">
+            <div>
+              <strong>{{ item.title }}</strong>
+              <span>{{ item.code }}</span>
+              <small>{{ item.meta }}</small>
+            </div>
+            <span class="priority">{{ item.priority }}</span>
+            <div class="approval-actions">
+              <button type="button" aria-label="Approve">Approve</button>
+              <button type="button" aria-label="Reject">Reject</button>
+            </div>
+          </article>
+
+          <p *ngIf="approvals.length === 0" class="empty-state">No approvals loaded.</p>
+        </section>
+
+        <section class="panel glance-panel">
+          <header class="panel-header">
+            <div>
+              <h2>Today at a Glance</h2>
+              <p>({{ plantName() }})</p>
+            </div>
+          </header>
+
+          <div *ngFor="let item of glance" class="glance-row">
+            <span class="glance-icon" [attr.data-icon]="item[2]"></span>
+            <p>{{ item[0] }}</p>
+            <strong>{{ item[1] }}</strong>
+          </div>
+
+          <p *ngIf="glance.length === 0" class="empty-state">No summary data loaded.</p>
+
+          <footer>
+            <span>Last updated: Not available</span>
+            <button type="button" aria-label="Refresh">Refresh</button>
+          </footer>
+        </section>
+      </aside>
+    </section>
+  </section>
+</main>
