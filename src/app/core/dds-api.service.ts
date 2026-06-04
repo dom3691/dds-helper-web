@@ -40,6 +40,7 @@ export interface UserSession {
   company_name: string;
   admin: boolean;
   can_approve: boolean;
+  canApproveTare: string;
 }
 
 export interface AtcRequest {
@@ -56,6 +57,15 @@ export interface DoATCSwapRequest extends AtcRequest {
 
 export interface DoUpdateDriverRequest extends AtcRequest {
   driver: string;
+}
+
+export interface AddDriverManuallyRequest {
+  driver_no: number;
+  first_name: string;
+  last_name: string;
+  plant: string;
+  third_party: boolean;
+  user_id: number;
 }
 
 export interface DoUpdateDestinationRequest extends AtcRequest {
@@ -77,6 +87,35 @@ export interface AddOnlineTripRequest extends DoUpdateTripRequest {
 
 export interface DoChangeATCGradeRequest extends AtcRequest {
   grade: string;
+}
+
+export interface ApprovalRequest {
+  id: number;
+  requestType: string;
+  requestTitle: string;
+  atc: string;
+  currentValue: string;
+  requestedValue: string;
+  tripId: string;
+  reason: string;
+  requestedBy: string;
+  requestedOn: string | null;
+  status: string;
+}
+
+export interface ApprovalActionRequest {
+  requestId: number;
+  user_id: number;
+  comment: string;
+}
+
+export interface RecentActivity {
+  time: string | null;
+  activity: string;
+  reference: string;
+  plant: string;
+  user: string;
+  status: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -103,7 +142,8 @@ export class DdsApiService {
             currentPlant: response.currentPlant,
             company_name: response.company_name,
             admin: response.admin,
-            can_approve: response.can_approve
+            can_approve: response.can_approve,
+            canApproveTare: response.canApproveTare
           });
         }
       })
@@ -130,6 +170,10 @@ export class DdsApiService {
 
   doUpdateDriver(payload: DoUpdateDriverRequest): Observable<HelperResponse> {
     return this.http.post<HelperResponse>(`${this.baseUrl}/TripMaintenance/DoUpdateDriver`, payload);
+  }
+
+  addDriverManually(payload: AddDriverManuallyRequest): Observable<HelperResponse> {
+    return this.http.post<HelperResponse>(`${this.baseUrl}/TripMaintenance/AddDriverManually`, payload);
   }
 
   doUpdateDestination(payload: DoUpdateDestinationRequest): Observable<HelperResponse> {
@@ -184,13 +228,29 @@ export class DdsApiService {
     return this.http.post<HelperResponse>(`${this.baseUrl}/PostingErrors/DoRemoveTripIDForCTES`, payload);
   }
 
+  getPendingApprovals(userId: number): Observable<ApprovalRequest[]> {
+    return this.http.get<ApprovalRequest[]>(`${this.baseUrl}/Approvals/Pending/${userId}`);
+  }
+
+  approveRequest(payload: ApprovalActionRequest): Observable<HelperResponse> {
+    return this.http.post<HelperResponse>(`${this.baseUrl}/Approvals/Approve`, payload);
+  }
+
+  declineRequest(payload: ApprovalActionRequest): Observable<HelperResponse> {
+    return this.http.post<HelperResponse>(`${this.baseUrl}/Approvals/Decline`, payload);
+  }
+
+  getRecentActivities(count = 10): Observable<RecentActivity[]> {
+    return this.http.get<RecentActivity[]>(`${this.baseUrl}/Activity/Recent`, { params: { count } });
+  }
+
   getErrorMessage(error: unknown): string {
     if (!(error instanceof HttpErrorResponse)) {
       return 'An unexpected UI error occurred. Please try again.';
     }
 
     if (error.status === 0) {
-      return 'The DDS Helper API is not reachable. Please confirm the backend is running and the API URL is correct.';
+      return 'DDS Helper is currently unable to connect to the server. Please try again shortly or contact support if the issue continues.';
     }
 
     const payload = error.error as ApiErrorResponse | string | null;
