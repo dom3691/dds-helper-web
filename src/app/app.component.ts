@@ -371,10 +371,7 @@ export class AppComponent {
         this.pendingApprovals.set(approvals ?? []);
         this.notificationCount.set(approvals?.length ?? 0);
       },
-      error: (error) => {
-        this.toastIsError.set(true);
-        this.toast.set(this.api.getErrorMessage(error));
-      }
+      error: () => this.notificationCount.set(this.pendingApprovals().length)
     });
   }
 
@@ -403,10 +400,7 @@ export class AppComponent {
 
     this.api.getRecentActivities(this.activityCount()).subscribe({
       next: (activities) => this.recentActivities.set(activities ?? []),
-      error: (error) => {
-        this.toastIsError.set(true);
-        this.toast.set(this.api.getErrorMessage(error));
-      }
+      error: () => this.recentActivities.set(this.recentActivities())
     });
   }
 
