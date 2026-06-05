@@ -2,7 +2,7 @@
   <section class="login-card">
     <div class="login-brand">
       <img src="assets/dangote-logo.png" alt="Dangote logo">
-      <p>Dispatch & Delivery System</p>
+      <p>Dangote Dispatch Solution </p>
       <h1>DDS Helper</h1>
       <span>Sign in to continue to the operations console.</span>
     </div>
@@ -33,7 +33,7 @@
       <img src="assets/dangote-logo.png" alt="Dangote logo">
       <div class="brand-divider"></div>
       <h1>DDS Helper</h1>
-      <p>Dispatch & Delivery<br>System</p>
+      <p>Dangote Dispatch Solution</p>
     </section>
 
     <nav class="nav-list" aria-label="Main navigation">
@@ -52,7 +52,7 @@
     </section>
 
     <footer class="sidebar-footer">
-      <span>&copy; {{ currentYear }} Dangote Cement</span>
+      <span>&copy; {{ currentYear }} IT Applications</span>
       <span>All rights reserved.</span>
     </footer>
   </aside>
@@ -65,7 +65,8 @@
 
       <label class="search-box">
         <span class="search-icon"></span>
-        <input type="search" placeholder="Search trips, ATC, drivers, vehicles...">
+        <input type="search" [ngModel]="searchTerm()" (ngModelChange)="updateSearch($event)" name="globalSearch" placeholder="Search approvals, activity, ATC, users...">
+        <button *ngIf="searchTerm()" class="search-clear" type="button" aria-label="Clear search" (click)="clearSearch()">x</button>
         <kbd>Ctrl K</kbd>
       </label>
 
@@ -123,47 +124,56 @@
           <form class="operation-form" (ngSubmit)="submitOperation()">
             <label *ngIf="requiresAtc()">
               <span>{{ activeTab() === 'swap' ? 'From ATC No.' : 'ATC No.' }}</span>
-              <input [(ngModel)]="form.atc" name="atc" placeholder="Enter ATC number">
+              <input [(ngModel)]="form.atc" name="atc" [class.invalid]="hasAttemptedSubmit() && formErrors().atc" placeholder="Enter ATC number">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().atc" class="field-error">{{ formErrors().atc }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'swap'">
               <span>To ATC No.</span>
-              <input [(ngModel)]="form.newATC" name="newATC" placeholder="Enter ATC number">
+              <input [(ngModel)]="form.newATC" name="newATC" [class.invalid]="hasAttemptedSubmit() && formErrors().newATC" placeholder="Enter ATC number">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().newATC" class="field-error">{{ formErrors().newATC }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'swap'">
               <span>Reason for Swap</span>
-              <input [(ngModel)]="form.reason" name="reason" placeholder="Enter reason">
+              <input [(ngModel)]="form.reason" name="reason" [class.invalid]="hasAttemptedSubmit() && formErrors().reason" placeholder="Enter reason">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().reason" class="field-error">{{ formErrors().reason }}</small>
             </label>
 
             <label *ngIf="showTripId()">
               <span>{{ activeTab() === 'online' ? 'Online Trip ID' : 'Trip ID' }}</span>
-              <input [(ngModel)]="form.trip_id" name="trip_id" placeholder="Enter trip ID">
+              <input [(ngModel)]="form.trip_id" name="trip_id" [class.invalid]="hasAttemptedSubmit() && formErrors().trip_id" placeholder="Enter trip ID">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().trip_id" class="field-error">{{ formErrors().trip_id }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'driver'">
               <span>Driver</span>
-              <input [(ngModel)]="form.driver" name="driver" placeholder="Enter driver">
+              <input [(ngModel)]="form.driver" name="driver" [class.invalid]="hasAttemptedSubmit() && formErrors().driver" placeholder="Enter driver">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().driver" class="field-error">{{ formErrors().driver }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'manualDriver'">
               <span>Driver No.</span>
-              <input [(ngModel)]="form.driver_no" name="driver_no" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter driver number">
+              <input [(ngModel)]="form.driver_no" name="driver_no" type="number" min="1" step="1" inputmode="numeric" [class.invalid]="hasAttemptedSubmit() && formErrors().driver_no" placeholder="Enter driver number">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().driver_no" class="field-error">{{ formErrors().driver_no }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'manualDriver'">
               <span>First Name</span>
-              <input [(ngModel)]="form.first_name" name="first_name" pattern="[A-Za-z ]+" title="Use letters only. Special characters and numbers are not allowed." placeholder="Enter first name">
+              <input [(ngModel)]="form.first_name" name="first_name" pattern="[A-Za-z ]+" [class.invalid]="hasAttemptedSubmit() && formErrors().first_name" title="Use letters only. Special characters and numbers are not allowed." placeholder="Enter first name">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().first_name" class="field-error">{{ formErrors().first_name }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'manualDriver'">
               <span>Last Name</span>
-              <input [(ngModel)]="form.last_name" name="last_name" pattern="[A-Za-z ]+" title="Use letters only. Special characters and numbers are not allowed." placeholder="Enter last name">
+              <input [(ngModel)]="form.last_name" name="last_name" pattern="[A-Za-z ]+" [class.invalid]="hasAttemptedSubmit() && formErrors().last_name" title="Use letters only. Special characters and numbers are not allowed." placeholder="Enter last name">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().last_name" class="field-error">{{ formErrors().last_name }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'manualDriver'">
               <span>Plant</span>
-              <input [(ngModel)]="form.plant" name="plant" placeholder="Enter plant">
+              <input [(ngModel)]="form.plant" name="plant" [class.invalid]="hasAttemptedSubmit() && formErrors().plant" placeholder="Enter plant">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().plant" class="field-error">{{ formErrors().plant }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'manualDriver'" class="checkbox-field">
@@ -173,17 +183,20 @@
 
             <label *ngIf="activeTab() === 'destination'">
               <span>Destination</span>
-              <input [(ngModel)]="form.destination" name="destination" placeholder="Enter destination">
+              <input [(ngModel)]="form.destination" name="destination" [class.invalid]="hasAttemptedSubmit() && formErrors().destination" placeholder="Enter destination">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().destination" class="field-error">{{ formErrors().destination }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'receiver'">
               <span>Receiver</span>
-              <input [(ngModel)]="form.receiver" name="receiver" placeholder="Enter receiver">
+              <input [(ngModel)]="form.receiver" name="receiver" [class.invalid]="hasAttemptedSubmit() && formErrors().receiver" placeholder="Enter receiver">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().receiver" class="field-error">{{ formErrors().receiver }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'grade'">
               <span>Grade</span>
-              <input [(ngModel)]="form.grade" name="grade" placeholder="Enter ATC grade">
+              <input [(ngModel)]="form.grade" name="grade" [class.invalid]="hasAttemptedSubmit() && formErrors().grade" placeholder="Enter ATC grade">
+              <small *ngIf="hasAttemptedSubmit() && formErrors().grade" class="field-error">{{ formErrors().grade }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'swap'" class="checkbox-field">
@@ -217,14 +230,16 @@
               <span class="clock-icon"></span>
               <h2>Recent Activity</h2>
             </div>
-            <button class="ghost-button" type="button" (click)="loadMoreActivities()">Load more</button>
+            <button class="ghost-button" type="button" (click)="loadRecentActivities()" [disabled]="isLoadingActivities()">
+              {{ isLoadingActivities() ? 'Refreshing...' : 'Refresh' }}
+            </button>
           </header>
 
           <div class="activity-table" role="table">
             <div class="table-row table-head" role="row">
               <span>Time</span><span>Activity</span><span>Reference</span><span>Plant</span><span>User</span><span>Status</span>
             </div>
-            <div *ngFor="let item of recentActivities()" class="table-row" role="row">
+            <div *ngFor="let item of filteredRecentActivities()" class="table-row" role="row">
               <span>{{ activityTime(item) }}</span>
               <span>{{ item.activity || '--' }}</span>
               <span>{{ item.reference || '--' }}</span>
@@ -232,12 +247,37 @@
               <span>{{ item.user || '--' }}</span>
               <span class="status-pill">{{ item.status || 'Logged' }}</span>
             </div>
-            <p *ngIf="recentActivities().length === 0" class="empty-state">No recent activity loaded.</p>
+            <p *ngIf="isLoadingActivities()" class="empty-state">Loading recent activity...</p>
+            <p *ngIf="!isLoadingActivities() && recentActivities().length === 0" class="empty-state">No recent activity loaded.</p>
+            <p *ngIf="!isLoadingActivities() && recentActivities().length > 0 && filteredRecentActivities().length === 0" class="empty-state">No activity matches your search.</p>
           </div>
+          <footer class="activity-footer">
+            <span>Showing {{ filteredRecentActivities().length }} of {{ recentActivities().length }} loaded activities</span>
+            <span>Updated {{ activityLastUpdatedLabel() }}</span>
+            <button class="ghost-button" type="button" (click)="loadMoreActivities()" [disabled]="isLoadingActivities() || !canLoadMoreActivities()">
+              {{ isLoadingActivities() ? 'Loading...' : 'Load next 5' }}
+            </button>
+          </footer>
         </section>
       </div>
 
       <aside class="right-column">
+        <section class="panel guidance-panel">
+          <header class="panel-header">
+            <div>
+              <p class="eyebrow">Operation Guide</p>
+              <h2>{{ operationGuidance().title }}</h2>
+            </div>
+          </header>
+
+          <div class="guidance-body">
+            <p>{{ operationGuidance().summary }}</p>
+            <ul>
+              <li *ngFor="let note of operationGuidance().notes">{{ note }}</li>
+            </ul>
+          </div>
+        </section>
+
         <section *ngIf="canApprove()" class="panel approval-panel">
           <header class="panel-header">
             <div class="panel-title">
@@ -247,7 +287,7 @@
             <span class="count-badge">{{ pendingApprovals().length }}</span>
           </header>
 
-          <article *ngFor="let item of pendingApprovals().slice(0, 4)" class="approval-card">
+          <article *ngFor="let item of filteredApprovals().slice(0, 4)" class="approval-card">
             <div class="approval-card-main">
               <div class="approval-card-top">
                 <strong>{{ item.requestTitle }}</strong>
@@ -264,29 +304,8 @@
 
           <p *ngIf="isLoadingApprovals()" class="empty-state">Loading approvals...</p>
           <p *ngIf="!isLoadingApprovals() && pendingApprovals().length === 0" class="empty-state">No pending approvals.</p>
-          <button *ngIf="pendingApprovals().length > 4" class="ghost-button" type="button" (click)="setSection('approvals')">View all approvals</button>
-        </section>
-
-        <section class="panel glance-panel">
-          <header class="panel-header">
-            <div>
-              <h2>Today at a Glance</h2>
-              <p>({{ plantName() }})</p>
-            </div>
-          </header>
-
-          <div *ngFor="let item of glance" class="glance-row">
-            <span class="glance-icon" [attr.data-icon]="item[2]"></span>
-            <p>{{ item[0] }}</p>
-            <strong>{{ item[1] }}</strong>
-          </div>
-
-          <p *ngIf="glance.length === 0" class="empty-state">No summary data loaded.</p>
-
-          <footer>
-            <span>Last updated: Not available</span>
-            <button type="button" aria-label="Refresh">Refresh</button>
-          </footer>
+          <p *ngIf="!isLoadingApprovals() && pendingApprovals().length > 0 && filteredApprovals().length === 0" class="empty-state">No approvals match your search.</p>
+          <button *ngIf="filteredApprovals().length > 4" class="ghost-button" type="button" (click)="setSection('approvals')">View all approvals</button>
         </section>
       </aside>
     </section>
@@ -323,7 +342,7 @@
           <span>Action</span>
         </div>
 
-        <div *ngFor="let item of pendingApprovals()" class="approval-row" role="row">
+        <div *ngFor="let item of filteredApprovals()" class="approval-row" role="row">
           <span>
             <strong>{{ item.requestTitle }}</strong>
             <small>{{ item.requestType }}</small>
@@ -341,6 +360,7 @@
 
         <p *ngIf="isLoadingApprovals()" class="empty-state">Loading approval requests...</p>
         <p *ngIf="!isLoadingApprovals() && pendingApprovals().length === 0" class="empty-state">No pending approval requests.</p>
+        <p *ngIf="!isLoadingApprovals() && pendingApprovals().length > 0 && filteredApprovals().length === 0" class="empty-state">No approval requests match your search.</p>
       </div>
     </section>
   </section>

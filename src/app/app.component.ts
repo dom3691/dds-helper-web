@@ -25,6 +25,21 @@ type OperationTab =
 
 type WorkspaceSection = 'operations' | 'approvals';
 type ConfirmationKind = 'operation' | 'approval';
+type FieldErrors = Partial<Record<
+  | 'atc'
+  | 'newATC'
+  | 'trip_id'
+  | 'reason'
+  | 'driver_no'
+  | 'first_name'
+  | 'last_name'
+  | 'plant'
+  | 'driver'
+  | 'destination'
+  | 'receiver'
+  | 'grade',
+  string
+>>;
 
 interface ConfirmationDialog {
   kind: ConfirmationKind;
@@ -50,6 +65,12 @@ interface KpiCard {
   delta: string | null;
   tone: 'navy' | 'red' | 'accent' | 'blue';
   icon: string;
+}
+
+interface OperationGuidance {
+  title: string;
+  summary: string;
+  notes: string[];
 }
 
 @Component({
@@ -85,7 +106,6 @@ export class AppComponent {
     { label: 'Approvals', icon: 'check', section: 'approvals', checkerOnly: true }
   ];
 
-  readonly glance: string[][] = [];
   readonly currentYear = new Date().getFullYear();
 
   activeSection = signal<WorkspaceSection>('operations');
@@ -96,6 +116,7 @@ export class AppComponent {
   isSubmitting = signal(false);
   isLoggingIn = signal(false);
   isLoadingApprovals = signal(false);
+  isLoadingActivities = signal(false);
   activeApprovalId = signal<number | null>(null);
   confirmation = signal<ConfirmationDialog | null>(null);
   session = signal<UserSession | null>(null);
@@ -103,6 +124,9 @@ export class AppComponent {
   pendingApprovals = signal<ApprovalRequest[]>([]);
   recentActivities = signal<RecentActivity[]>([]);
   activityCount = signal(5);
+  activityLastUpdated = signal<Date | null>(null);
+  searchTerm = signal('');
+  hasAttemptedSubmit = signal(false);
 
   loginForm = {
     username: '',
@@ -151,6 +175,169 @@ export class AppComponent {
     return titles[this.activeTab()];
   });
 
+  operationGuidance = computed<OperationGuidance>(() => {
+    const guidance: Record<OperationTab, OperationGuidance> = {
+      swap: {
+        title: 'Before validating an ATC swap',
+        summary: 'Use this when a transaction needs to move from one ATC to another under maker-checker approval.',
+        notes: [
+          'Enter the current ATC in From ATC No. and the replacement ATC in To ATC No.',
+          'Pass the trip ID when the swap is tied to a trip transaction.',
+          'Tick Swap picking transaction only when the picking transaction should also be swapped.',
+          'Add a clear business reason so the checker can approve or decline with context.'
+        ]
+      },
+      manualDriver: {
+        title: 'Before adding a driver manually',
+        summary: 'Use this when the driver does not already exist in the driver table.',
+        notes: [
+          'Driver No. must be a positive whole number only.',
+          'First name and last name should contain letters and spaces only.',
+          'Plant defaults to your current plant but can be reviewed before submission.',
+          'Approved requests create the driver with status AV and DDS status ACTIVE.'
+        ]
+      },
+      driver: {
+        title: 'Before updating a driver',
+        summary: 'Use this when an ATC has the wrong driver details.',
+        notes: [
+          'Enter the ATC that needs the driver correction.',
+          'Pass the new driver value exactly as it should appear after approval.',
+          'The change is submitted for checker approval before the transaction is updated.'
+        ]
+      },
+      destination: {
+        title: 'Before updating a destination',
+        summary: 'Use this when the receiver or destination on an ATC needs correction.',
+        notes: [
+          'Enter the ATC that requires the destination correction.',
+          'Pass the destination value exactly as it should be saved.',
+          'The ATC must still be eligible for update; weighed-out transactions may be blocked.',
+          'A checker must approve the request before the destination changes.'
+        ]
+      },
+      online: {
+        title: 'Before adding an online trip',
+        summary: 'Use this when an ATC needs an online trip ID attached.',
+        notes: [
+          'Enter the ATC number and the online trip ID.',
+          'Use the exact trip ID from the source system.',
+          'The request remains pending until a checker approves it.'
+        ]
+      },
+      receiver: {
+        title: 'Before updating a receiver',
+        summary: 'Use this when the receiver/customer name on an ATC needs correction.',
+        notes: [
+          'Enter the ATC number and the corrected receiver value.',
+          'Only submit changes with a verified business reason.',
+          'The update follows maker-checker approval before it is applied.'
+        ]
+      },
+      trip: {
+        title: 'Before updating a trip',
+        summary: 'Use this to validate or update a trip record that is ready for processing.',
+        notes: [
+          'Enter the trip or ATC identifier in Trip ID.',
+          'Confirm the trip is in the expected status before submitting.',
+          'The checker approval completes the operational update.'
+        ]
+      },
+      grade: {
+        title: 'Before changing ATC grade',
+        summary: 'Use this when the grade or item value on an ATC needs correction.',
+        notes: [
+          'Enter the ATC number that needs the grade change.',
+          'Pass the new grade exactly as it should be saved.',
+          'The change is not applied until checker approval is completed.'
+        ]
+      },
+      repush: {
+        title: 'Before repushing an offline trip',
+        summary: 'Use this when an offline posting error needs to be prepared for repush.',
+        notes: [
+          'Enter the ATC number with the offline posting issue.',
+          'Confirm the transaction is actually in the offline error state.',
+          'Approval marks the item for repush.'
+        ]
+      },
+      molasses: {
+        title: 'Before updating molasses',
+        summary: 'Use this when the item needs to switch between fortified sugar and molasses.',
+        notes: [
+          'Enter the ATC number to update.',
+          'Confirm the current item before submitting.',
+          'Checker approval applies the item correction.'
+        ]
+      },
+      removeTrip: {
+        title: 'Before removing CTES trip ID',
+        summary: 'Use this when a transaction has an invalid CTES trip and delivery combination.',
+        notes: [
+          'Enter the ATC number with the invalid trip combination.',
+          'Approval resets the trip ID for repush handling.',
+          'Only use this for confirmed CTES posting errors.'
+        ]
+      },
+      fetch: {
+        title: 'Before fetching ATC details',
+        summary: 'Use this to inspect ATC details before deciding whether an update is needed.',
+        notes: [
+          'Enter the ATC number you want to review.',
+          'This action is for lookup and validation.',
+          'Use the returned details to confirm the next operational action.'
+        ]
+      },
+      gate: {
+        title: 'Before fetching gate details',
+        summary: 'Use this to review gate-related ATC information.',
+        notes: [
+          'Enter the ATC number.',
+          'Use this when gate access or entry details need verification.',
+          'Confirm the plant context before acting on the result.'
+        ]
+      },
+      archive: {
+        title: 'Before fetching archive details',
+        summary: 'Use this when the active transaction is not enough and archived ATC details are needed.',
+        notes: [
+          'Enter the ATC number to search in archive data.',
+          'Use archive details only for review or correction evidence.',
+          'If a change is needed, submit it through the matching operational function.'
+        ]
+      },
+      tare: {
+        title: 'Before fetching tare change details',
+        summary: 'Use this to review ATC details related to tare change requests.',
+        notes: [
+          'Enter the ATC number.',
+          'Verify the current tare details before taking action.',
+          'Checker-only functions remain restricted to approvers.'
+        ]
+      },
+      quantity: {
+        title: 'Before fetching quantity update details',
+        summary: 'Use this to review ATC details before quantity correction.',
+        notes: [
+          'Enter the ATC number.',
+          'Confirm the current quantity and transaction status.',
+          'Use the details to support any follow-up approval request.'
+        ]
+      },
+      gross: {
+        title: 'Before fetching gross modification details',
+        summary: 'Use this to review ATC details for gross weight modification.',
+        notes: [
+          'Enter the ATC number.',
+          'Confirm the gross weight state before proceeding.',
+          'Only authorized checker users can access this function.'
+        ]
+      }
+    };
+
+    return guidance[this.activeTab()];
+  });
+
   userInitials = computed(() => {
     const username = this.session()?.username?.trim();
     if (!username) {
@@ -171,6 +358,101 @@ export class AppComponent {
   canApprove = computed(() => this.session()?.can_approve || this.session()?.canApproveTare === 'cat');
   visibleNavItems = computed(() => this.navItems.filter((item) => !item.checkerOnly || this.canApprove()));
   pendingSwapCount = computed(() => this.pendingApprovals().filter((item) => item.requestType === 'ATC SWAP REQUEST').length);
+  filteredApprovals = computed(() => {
+    const search = this.normalizedSearch();
+    const approvals = this.pendingApprovals();
+    if (!search) {
+      return approvals;
+    }
+
+    return approvals.filter((item) =>
+      [
+        item.requestTitle,
+        item.requestType,
+        item.atc,
+        item.currentValue,
+        item.requestedValue,
+        item.reason,
+        item.requestedBy,
+        item.status
+      ].some((value) => this.matchesSearch(value, search))
+    );
+  });
+  filteredRecentActivities = computed(() => {
+    const search = this.normalizedSearch();
+    const activities = this.recentActivities();
+    if (!search) {
+      return activities;
+    }
+
+    return activities.filter((item) =>
+      [item.activity, item.reference, item.plant, item.user, item.status].some((value) => this.matchesSearch(value, search))
+    );
+  });
+  activityLastUpdatedLabel = computed(() => {
+    const updated = this.activityLastUpdated();
+    return updated ? updated.toLocaleString() : 'Not available';
+  });
+  canLoadMoreActivities = computed(() => this.recentActivities().length >= this.activityCount() && this.recentActivities().length > 0);
+  formErrors = computed<FieldErrors>(() => {
+    const errors: FieldErrors = {};
+    const tab = this.activeTab();
+
+    if (this.requiresAtc() && !this.form.atc.trim()) {
+      errors.atc = 'Enter the ATC number.';
+    }
+
+    if (tab === 'swap') {
+      if (!this.form.newATC.trim()) {
+        errors.newATC = 'Enter the destination ATC number.';
+      }
+
+      if (!this.form.reason.trim()) {
+        errors.reason = 'Enter the reason for the swap.';
+      }
+    }
+
+    if (this.showTripId() && !this.form.trip_id.trim()) {
+      errors.trip_id = 'Enter the trip ID.';
+    }
+
+    if (tab === 'manualDriver') {
+      if (!Number.isInteger(Number(this.form.driver_no)) || Number(this.form.driver_no) <= 0) {
+        errors.driver_no = 'Driver number must be a positive whole number.';
+      }
+
+      if (!this.hasValidName(this.form.first_name)) {
+        errors.first_name = 'Use letters and spaces only.';
+      }
+
+      if (!this.hasValidName(this.form.last_name)) {
+        errors.last_name = 'Use letters and spaces only.';
+      }
+
+      if (!this.form.plant.trim()) {
+        errors.plant = 'Enter the plant.';
+      }
+    }
+
+    if (tab === 'driver' && !this.form.driver.trim()) {
+      errors.driver = 'Enter the new driver.';
+    }
+
+    if (tab === 'destination' && !this.form.destination.trim()) {
+      errors.destination = 'Enter the new destination.';
+    }
+
+    if (tab === 'receiver' && !this.form.receiver.trim()) {
+      errors.receiver = 'Enter the receiver.';
+    }
+
+    if (tab === 'grade' && !this.form.grade.trim()) {
+      errors.grade = 'Enter the ATC grade.';
+    }
+
+    return errors;
+  });
+  hasFormErrors = computed(() => Object.keys(this.formErrors()).length > 0);
   kpis = computed<KpiCard[]>(() => [
     { title: 'Pending Swap Requests', value: this.pendingSwapCount().toString(), delta: null, tone: 'navy', icon: 'swap' },
     { title: 'Posting Errors', value: null, delta: null, tone: 'red', icon: 'alert' },
@@ -230,6 +512,15 @@ export class AppComponent {
     this.activeTab.set(tab);
     this.toast.set('');
     this.toastIsError.set(false);
+    this.hasAttemptedSubmit.set(false);
+  }
+
+  updateSearch(value: string): void {
+    this.searchTerm.set(value);
+  }
+
+  clearSearch(): void {
+    this.searchTerm.set('');
   }
 
   login(): void {
@@ -270,14 +561,16 @@ export class AppComponent {
   }
 
   submitOperation(): void {
+    this.hasAttemptedSubmit.set(true);
+
     if (!this.session()) {
       this.toast.set('Please log in before running an operation.');
       this.toastIsError.set(true);
       return;
     }
 
-    if (this.activeTab() === 'manualDriver' && !this.hasValidDriverNames()) {
-      this.toast.set('First name and last name must contain letters only. Special characters and numbers are not allowed.');
+    if (this.hasFormErrors()) {
+      this.toast.set('Please correct the highlighted fields before continuing.');
       this.toastIsError.set(true);
       return;
     }
@@ -343,6 +636,7 @@ export class AppComponent {
     };
     this.toast.set('');
     this.toastIsError.set(false);
+    this.hasAttemptedSubmit.set(false);
   }
 
   requiresAtc(): boolean {
@@ -354,8 +648,11 @@ export class AppComponent {
   }
 
   private hasValidDriverNames(): boolean {
-    const namePattern = /^[A-Za-z ]+$/;
-    return namePattern.test(this.form.first_name.trim()) && namePattern.test(this.form.last_name.trim());
+    return this.hasValidName(this.form.first_name) && this.hasValidName(this.form.last_name);
+  }
+
+  private hasValidName(value: string): boolean {
+    return /^[A-Za-z ]+$/.test(value.trim());
   }
 
   loadApprovals(): void {
@@ -398,8 +695,12 @@ export class AppComponent {
       return;
     }
 
-    this.api.getRecentActivities(this.activityCount()).subscribe({
-      next: (activities) => this.recentActivities.set(activities ?? []),
+    this.isLoadingActivities.set(true);
+    this.api.getRecentActivities(this.activityCount()).pipe(finalize(() => this.isLoadingActivities.set(false))).subscribe({
+      next: (activities) => {
+        this.recentActivities.set(activities ?? []);
+        this.activityLastUpdated.set(new Date());
+      },
       error: () => this.recentActivities.set(this.recentActivities())
     });
   }
@@ -458,6 +759,7 @@ export class AppComponent {
         this.toastIsError.set(!response.status);
         this.toast.set(response.msg || response.excptn || (response.status ? 'Operation completed successfully.' : 'Operation failed.'));
         if (response.status) {
+          this.hasAttemptedSubmit.set(false);
           this.loadApprovals();
           this.loadRecentActivities();
         }
@@ -467,6 +769,14 @@ export class AppComponent {
         this.toast.set(this.api.getErrorMessage(error));
       }
     });
+  }
+
+  private normalizedSearch(): string {
+    return this.searchTerm().trim().toLowerCase();
+  }
+
+  private matchesSearch(value: string | null | undefined, search: string): boolean {
+    return (value ?? '').toString().toLowerCase().includes(search);
   }
 
   private ensureVisibleTab(): void {
