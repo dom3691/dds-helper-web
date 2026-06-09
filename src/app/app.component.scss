@@ -720,6 +720,41 @@
   font-weight: 700;
 }
 
+.grade-button-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+
+  &.invalid {
+    border-color: var(--danger);
+    background: #fff7f6;
+    box-shadow: 0 0 0 3px rgba(230, 83, 63, 0.1);
+  }
+
+  button {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid #2d6fa7;
+    border-radius: 6px;
+    color: #fff;
+    background: #3f8fcb;
+    font-weight: 700;
+    letter-spacing: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+
+  button.active {
+    border-color: var(--primary);
+    background: var(--primary);
+    box-shadow: 0 0 0 3px rgba(23, 27, 77, 0.16);
+  }
+}
+
 .checkbox-field {
   display: flex !important;
   align-items: center;

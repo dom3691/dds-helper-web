@@ -90,9 +90,9 @@ export class AppComponent {
     { id: 'receiver', label: 'Update Receiver', roles: [1, 3, 4] },
     { id: 'trip', label: 'Update Trip', roles: [1, 3, 4] },
     { id: 'grade', label: 'Change ATC Grade', roles: [1, 3, 4] },
-    { id: 'repush', label: 'Repush Offline', roles: [1, 3, 4] },
+    { id: 'repush', label: 'SEND TO POSTING-ERRORS', roles: [1, 3, 4] },
     { id: 'molasses', label: 'Update Molasses', roles: [1, 3, 4] },
-    { id: 'removeTrip', label: 'Remove CTES Trip', roles: [1, 3, 4] },
+    { id: 'removeTrip', label: 'Remove Trip ID', roles: [1, 3, 4] },
     { id: 'fetch', label: 'Fetch ATC', roles: [1, 3, 4] },
     { id: 'gate', label: 'Gate Details', roles: [1, 4, 3009, 3010] },
     { id: 'archive', label: 'Archive Details', roles: [1, 4] },
@@ -104,6 +104,14 @@ export class AppComponent {
   readonly navItems: NavItem[] = [
     { label: 'Operations', icon: 'home', section: 'operations' },
     { label: 'Approvals', icon: 'check', section: 'approvals', checkerOnly: true }
+  ];
+
+  readonly atcGrades = [
+    { label: 'CHANGE TO 42.5R', value: '42.5R,50KG+BAGGED+CEM2+OBA+LINE+1&2' },
+    { label: 'CHANGE TO 32.5R', value: 'CEM II-32.5R -(U)-50KG Bagged Cement' },
+    { label: 'CHANGE TO 42.5N', value: 'CEM II-42.5N -(U)-50KG Bagged Cement' },
+    { label: 'CH TO BAGM', value: 'BAGBM_ZAM_ZM01' },
+    { label: 'CH TO 32.5N', value: 'CEM II-32.5N -(U)-50KG Bagged Cement' }
   ];
 
   readonly currentYear = new Date().getFullYear();
@@ -139,7 +147,6 @@ export class AppComponent {
     newATC: '',
     trip_id: '',
     reason: '',
-    vehicle: '',
     driver_no: null as number | null,
     first_name: '',
     last_name: '',
@@ -162,9 +169,9 @@ export class AppComponent {
       receiver: 'Update Receiver',
       trip: 'Update Trip',
       grade: 'Change ATC Grade',
-      repush: 'Repush Offline Trip',
+      repush: 'Send to Posting-Errors',
       molasses: 'Update Molasses',
-      removeTrip: 'Remove CTES Trip',
+      removeTrip: 'Remove Trip ID',
       fetch: 'Fetch ATC Details',
       gate: 'Fetch Gate Details',
       archive: 'Fetch Archive Details',
@@ -248,7 +255,7 @@ export class AppComponent {
         summary: 'Use this when the grade or item value on an ATC needs correction.',
         notes: [
           'Enter the ATC number that needs the grade change.',
-          'Pass the new grade exactly as it should be saved.',
+          'Select one of the approved grades from the dropdown; free text is not allowed.',
           'The change is not applied until checker approval is completed.'
         ]
       },
@@ -412,8 +419,12 @@ export class AppComponent {
       }
     }
 
-    if (this.showTripId() && !this.form.trip_id.trim()) {
-      errors.trip_id = 'Enter the trip ID.';
+    if (this.showTripId()) {
+      if (!this.form.trip_id.trim()) {
+        errors.trip_id = tab === 'online' ? 'Enter the online trip ID.' : 'Enter the trip ID.';
+      } else if (tab === 'online' && !/^\d{1,10}$/.test(this.form.trip_id.trim())) {
+        errors.trip_id = 'Online Trip ID must contain only numbers and must not be more than 10 digits.';
+      }
     }
 
     if (tab === 'manualDriver') {
@@ -446,8 +457,8 @@ export class AppComponent {
       errors.receiver = 'Enter the receiver.';
     }
 
-    if (tab === 'grade' && !this.form.grade.trim()) {
-      errors.grade = 'Enter the ATC grade.';
+    if (tab === 'grade' && !this.atcGrades.some((grade) => grade.value === this.form.grade)) {
+      errors.grade = 'Select one of the approved ATC grades.';
     }
 
     return errors;
@@ -521,6 +532,58 @@ export class AppComponent {
 
   clearSearch(): void {
     this.searchTerm.set('');
+  }
+
+  selectAtcGrade(grade: string): void {
+    this.form.grade = grade;
+    this.toast.set('');
+    this.toastIsError.set(false);
+  }
+
+  sanitizeOnlineTripId(value: string): void {
+    if (this.activeTab() !== 'online') {
+      return;
+    }
+
+    this.form.trip_id = value.replace(/\D/g, '').slice(0, 10);
+  }
+
+  allowOnlineTripDigitOnly(event: KeyboardEvent): void {
+    if (this.activeTab() !== 'online') {
+      return;
+    }
+
+    const allowedControlKeys = new Set([
+      'Backspace',
+      'Delete',
+      'Tab',
+      'Escape',
+      'Enter',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End'
+    ]);
+
+    if (allowedControlKeys.has(event.key) || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    if (!/^\d$/.test(event.key) || this.form.trip_id.length >= 10) {
+      event.preventDefault();
+    }
+  }
+
+  pasteOnlineTripDigitsOnly(event: ClipboardEvent): void {
+    if (this.activeTab() !== 'online') {
+      return;
+    }
+
+    event.preventDefault();
+    const pastedValue = event.clipboardData?.getData('text') ?? '';
+    this.form.trip_id = `${this.form.trip_id}${pastedValue}`.replace(/\D/g, '').slice(0, 10);
   }
 
   login(): void {
@@ -622,7 +685,6 @@ export class AppComponent {
       newATC: '',
       trip_id: '',
       reason: '',
-      vehicle: '',
       driver_no: null,
       first_name: '',
       last_name: '',

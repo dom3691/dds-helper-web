@@ -142,7 +142,18 @@
 
             <label *ngIf="showTripId()">
               <span>{{ activeTab() === 'online' ? 'Online Trip ID' : 'Trip ID' }}</span>
-              <input [(ngModel)]="form.trip_id" name="trip_id" [class.invalid]="hasAttemptedSubmit() && formErrors().trip_id" placeholder="Enter trip ID">
+              <input
+                [(ngModel)]="form.trip_id"
+                name="trip_id"
+                type="text"
+                [attr.inputmode]="activeTab() === 'online' ? 'numeric' : null"
+                [attr.pattern]="activeTab() === 'online' ? '[0-9]*' : null"
+                [attr.maxlength]="activeTab() === 'online' ? 10 : null"
+                (keydown)="allowOnlineTripDigitOnly($event)"
+                (paste)="pasteOnlineTripDigitsOnly($event)"
+                (ngModelChange)="sanitizeOnlineTripId($event)"
+                [class.invalid]="hasAttemptedSubmit() && formErrors().trip_id"
+                [placeholder]="activeTab() === 'online' ? 'Enter online trip ID' : 'Enter trip ID'">
               <small *ngIf="hasAttemptedSubmit() && formErrors().trip_id" class="field-error">{{ formErrors().trip_id }}</small>
             </label>
 
@@ -195,18 +206,22 @@
 
             <label *ngIf="activeTab() === 'grade'">
               <span>Grade</span>
-              <input [(ngModel)]="form.grade" name="grade" [class.invalid]="hasAttemptedSubmit() && formErrors().grade" placeholder="Enter ATC grade">
+              <input [(ngModel)]="form.grade" name="grade" type="hidden">
+              <div class="grade-button-group" [class.invalid]="hasAttemptedSubmit() && formErrors().grade">
+                <button
+                  *ngFor="let grade of atcGrades"
+                  type="button"
+                  [class.active]="form.grade === grade.value"
+                  (click)="selectAtcGrade(grade.value)">
+                  {{ grade.label }}
+                </button>
+              </div>
               <small *ngIf="hasAttemptedSubmit() && formErrors().grade" class="field-error">{{ formErrors().grade }}</small>
             </label>
 
             <label *ngIf="activeTab() === 'swap'" class="checkbox-field">
               <input [(ngModel)]="form.TrxSwapPicking" name="TrxSwapPicking" type="checkbox">
               <span>Swap picking transaction</span>
-            </label>
-
-            <label *ngIf="activeTab() !== 'manualDriver'">
-              <span>Vehicle No.</span>
-              <input [(ngModel)]="form.vehicle" name="vehicle" placeholder="Enter vehicle number">
             </label>
 
             <div class="form-note">
