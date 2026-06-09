@@ -4,6 +4,7 @@ interface StoredSession {
   user_id?: number;
   username?: string;
   currentPlant?: string;
+  token?: string;
 }
 
 export const ddsAuthInterceptor: HttpInterceptorFn = (request, next) => {
@@ -15,6 +16,10 @@ export const ddsAuthInterceptor: HttpInterceptorFn = (request, next) => {
   try {
     const session = JSON.parse(rawSession) as StoredSession;
     const headers: Record<string, string> = {};
+
+    if (session.token) {
+      headers['Authorization'] = `Bearer ${session.token}`;
+    }
 
     if (session.user_id) {
       headers['X-User-Id'] = String(session.user_id);

@@ -30,6 +30,8 @@ export interface LoginResponse extends HelperResponse {
   currentPlant: string;
   company_name: string;
   loginStatus: string;
+  token: string;
+  tokenExpiresAt: string | null;
 }
 
 export interface UserSession {
@@ -41,6 +43,8 @@ export interface UserSession {
   admin: boolean;
   can_approve: boolean;
   canApproveTare: string;
+  token: string;
+  tokenExpiresAt: string | null;
 }
 
 export interface AtcRequest {
@@ -143,7 +147,9 @@ export class DdsApiService {
             company_name: response.company_name,
             admin: response.admin,
             can_approve: response.can_approve,
-            canApproveTare: response.canApproveTare
+            canApproveTare: response.canApproveTare,
+            token: response.token,
+            tokenExpiresAt: response.tokenExpiresAt
           });
         }
       })
