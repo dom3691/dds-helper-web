@@ -135,10 +135,10 @@ export class DdsApiService {
     return this.sessionSubject.value;
   }
 
-  login(username: string, password: string): Observable<LoginResponse> {
+  login(username: string, password: string): Observable<LoginResponse | null> {
     return this.http.post<LoginResponse>(`${this.baseUrl}/Auth/Login`, { username, password }).pipe(
       tap((response) => {
-        if (response.status) {
+        if (response?.status) {
           this.saveSession({
             username: response.username,
             user_id: response.user_id,
@@ -252,7 +252,15 @@ export class DdsApiService {
 
   getErrorMessage(error: unknown): string {
     if (!(error instanceof HttpErrorResponse)) {
-      return 'An unexpected UI error occurred. Please try again.';
+      if (error instanceof Error) {
+        return this.normalizeClientErrorMessage(error.message);
+      }
+
+      if (error && typeof error === 'object' && 'message' in error) {
+        return this.normalizeClientErrorMessage(String((error as { message?: unknown }).message ?? ''));
+      }
+
+      return 'DDS Helper could not complete this action. Please refresh the page and try again.';
     }
 
     if (error.status === 0) {
@@ -315,5 +323,20 @@ export class DdsApiService {
 
   private withTraceId(message: string, traceId: string | undefined): string {
     return traceId ? `${message} Trace ID: ${traceId}` : message;
+  }
+
+  private normalizeClientErrorMessage(message: string): string {
+    const normalized = message.trim();
+    const lowerMessage = normalized.toLowerCase();
+
+    if (!normalized) {
+      return 'DDS Helper could not complete this action. Please refresh the page and try again.';
+    }
+
+    if (lowerMessage.includes('failed to fetch') || lowerMessage.includes('network') || lowerMessage.includes('load failed')) {
+      return 'DDS Helper is currently unable to connect to the server. Please confirm the backend is running, then try again.';
+    }
+
+    return `DDS Helper encountered a page error: ${normalized}`;
   }
 }
