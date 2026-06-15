@@ -122,6 +122,39 @@ export interface RecentActivity {
   status: string;
 }
 
+export interface ReportDataResponse<T = Record<string, unknown>> {
+  data: T[];
+}
+
+export interface GateReportFilter {
+  fromDate: string;
+  toDate: string;
+  trxType?: string;
+  product?: string;
+  truckStatus?: string;
+}
+
+export interface MaterialReportFilter {
+  fromDate: string;
+  toDate: string;
+  product?: string;
+}
+
+export interface TripDetailsReportFilter {
+  fromDate: string;
+  toDate: string;
+  trxType: string;
+  driver?: string;
+  truckStatus?: string;
+  Vehicle?: string;
+  createdBy?: string;
+}
+
+export interface PostingErrorsReportFilter {
+  fromDate: string;
+  toDate: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DdsApiService {
   private readonly sessionKey = 'dds-helper-session';
@@ -250,6 +283,26 @@ export class DdsApiService {
     return this.http.get<RecentActivity[]>(`${this.baseUrl}/Activity/Recent`, { params: { count } });
   }
 
+  getReportDataFilter(params: GateReportFilter): Observable<ReportDataResponse> {
+    return this.http.get<ReportDataResponse>(`${this.baseUrl}/Reports/GetReportDataFilter`, { params: this.compactParams(params) });
+  }
+
+  getMaterialReport(params: MaterialReportFilter): Observable<ReportDataResponse> {
+    return this.http.get<ReportDataResponse>(`${this.baseUrl}/Reports/GetMaterialReport`, { params: this.compactParams(params) });
+  }
+
+  getTripDetailsReportDataFilter(params: TripDetailsReportFilter): Observable<ReportDataResponse> {
+    return this.http.get<ReportDataResponse>(`${this.baseUrl}/Reports/GetTripDetailsReportDataFilter`, { params: this.compactParams(params) });
+  }
+
+  getReportPostingErrors(params: PostingErrorsReportFilter): Observable<ReportDataResponse> {
+    return this.http.get<ReportDataResponse>(`${this.baseUrl}/Reports/GetReportPostingErrors`, { params: this.compactParams(params) });
+  }
+
+  getReportSTOPostingErrors(params: PostingErrorsReportFilter): Observable<ReportDataResponse> {
+    return this.http.get<ReportDataResponse>(`${this.baseUrl}/Reports/GetReportSTOPostingErrors`, { params: this.compactParams(params) });
+  }
+
   getErrorMessage(error: unknown): string {
     if (!(error instanceof HttpErrorResponse)) {
       if (error instanceof Error) {
@@ -323,6 +376,16 @@ export class DdsApiService {
 
   private withTraceId(message: string, traceId: string | undefined): string {
     return traceId ? `${message} Trace ID: ${traceId}` : message;
+  }
+
+  private compactParams(params: object): Record<string, string> {
+    return Object.entries(params).reduce<Record<string, string>>((query, [key, value]) => {
+      if (value !== null && value !== undefined && value !== '') {
+        query[key] = String(value);
+      }
+
+      return query;
+    }, {});
   }
 
   private normalizeClientErrorMessage(message: string): string {

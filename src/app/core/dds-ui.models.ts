@@ -19,7 +19,7 @@ export type OperationTab =
   | 'quantity'
   | 'gross';
 
-export type WorkspaceSection = 'operations' | 'approvals';
+export type WorkspaceSection = 'operations' | 'reports' | 'approvals';
 export type ConfirmationKind = 'operation' | 'approval';
 
 export type FieldErrors = Partial<Record<
@@ -104,6 +104,7 @@ export const OPERATION_TABS: OperationTabDefinition[] = [
 
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Operations', icon: 'home', section: 'operations' },
+  { label: 'Reports', icon: 'chart', section: 'reports' },
   { label: 'Approvals', icon: 'check', section: 'approvals', checkerOnly: true }
 ];
 

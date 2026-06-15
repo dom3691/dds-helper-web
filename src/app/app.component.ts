@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
-import { ApprovalRequest, DdsApiService, HelperResponse, RecentActivity, UserSession } from './core/dds-api.service';
+import { Observable, finalize } from 'rxjs';
+import { ApprovalRequest, DdsApiService, HelperResponse, RecentActivity, ReportDataResponse, UserSession } from './core/dds-api.service';
 import {
   ATC_GRADES,
   ConfirmationDialog,
@@ -32,6 +32,116 @@ export class AppComponent {
   readonly operationTabs = OPERATION_TABS;
   readonly navItems = NAV_ITEMS;
   readonly atcGrades = ATC_GRADES;
+  readonly reportTabs = [
+    { id: 'gate', label: 'Gate Reports' },
+    { id: 'material', label: 'Material Reports' },
+    { id: 'trip', label: 'Trip Report' },
+    { id: 'posting', label: 'Posting Errors Report' },
+    { id: 'stoPosting', label: 'STO Posting Errors Report' }
+  ] as const;
+  readonly gateTruckStatuses = ['Entry Allowed.', 'Weigh-In Successful.', 'Weighed Out Successfully', 'Cancelled'];
+  readonly gateTransactionTypes = ['ATC', 'Material'];
+  readonly tripTruckStatuses = ['Created', 'Approved', 'Dispatched', 'Fuel_Posted', 'CNG_Posted'];
+  readonly tripTransactionTypes = ['Trip Creation', 'Trip Closure', 'Trip Cancellation'];
+  readonly gateReportColumns = [
+    { key: 'atc_no', label: 'atc no' },
+    { key: 'customer', label: 'customer' },
+    { key: 'truck_no', label: 'truck no.' },
+    { key: 'parent_so', label: 'parent so' },
+    { key: 'quantity', label: 'qty' },
+    { key: 'driver', label: 'driver' },
+    { key: 'license', label: 'License' },
+    { key: 'entry_datetime', label: 'entery date' },
+    { key: 'username', label: 'operator' },
+    { key: 'status', label: 'status' },
+    { key: 'transaction_type', label: 'trx type' },
+    { key: 'fleet_no', label: 'product' },
+    { key: 'transporter', label: 'transporter' },
+    { key: 'destination', label: 'destination' }
+  ];
+  readonly materialReportColumns = [
+    { key: 'DELIVERY_NO', label: 'delivery no' },
+    { key: 'DELIVERY_DOC_TYPE', label: 'type' },
+    { key: 'SALES_DOC_TYPE', label: 'trx type' },
+    { key: 'ATC', label: 'atc' },
+    { key: 'CUSTOMER_NAME', label: 'customer' },
+    { key: 'PRODUCT', label: 'product' },
+    { key: 'UOM', label: 'UoM' },
+    { key: 'DISPATCHED_DATE', label: 'dispatched date' },
+    { key: 'TARETIME', label: 'tare time' },
+    { key: 'GROSS_TIME', label: 'gross time' },
+    { key: 'WAYBILL', label: 'waybill' },
+    { key: 'TRUCK_NUMBER', label: 'truck no' },
+    { key: 'DRIVER', label: 'driver' },
+    { key: 'TARE_WEIGHT', label: 'tare' },
+    { key: 'GROSS_WEIGHT', label: 'gross' },
+    { key: 'NET', label: 'net' },
+    { key: 'DESTINATION', label: 'destination' },
+    { key: 'SENDER', label: 'sender' },
+    { key: 'Truck_Status', label: 'truck status' }
+  ];
+  readonly tripCreationReportColumns = [
+    { key: 'atc_no', label: 'ATC' },
+    { key: 'trip_no', label: 'DDS trip ID' },
+    { key: 'trip_id_sap', label: 'SAP trip ID' },
+    { key: 'creation_datetime', label: 'Date' },
+    { key: 'driver_id_sap', label: 'Driver ID' },
+    { key: 'fleet', label: 'Fleet' },
+    { key: 'driver_name', label: 'Driver Name' },
+    { key: 'source', label: 'Source' },
+    { key: 'destination', label: 'Destination' },
+    { key: 'status', label: 'Status' },
+    { key: 'tms_status', label: 'tms status' },
+    { key: 'tms_online_status', label: 'tms online status' },
+    { key: 'sold_to_party_sap', label: 'customer' },
+    { key: 'cng_allowed', label: 'cng' }
+  ];
+  readonly tripClosureReportColumns = [
+    { key: 'trip_id', label: 'Trip ID' },
+    { key: 'waybill', label: 'Waybill' },
+    { key: 'closure_date', label: 'Closure Date' },
+    { key: 'damaged_qty', label: 'Damaged Qty' },
+    { key: 'caked_qty', label: 'Caked Qty' },
+    { key: 'short_qty', label: 'Short Qty' },
+    { key: 'miss_reason', label: 'Miss Reason' },
+    { key: 'driver_id_sap', label: 'Driver ID' },
+    { key: 'driver_name', label: 'Driver Name' },
+    { key: 'atc_no', label: 'ATC' },
+    { key: 'trip_id_sap', label: 'Trip ID (SAP)' },
+    { key: 'atc_type', label: 'ATC Type' },
+    { key: 'fleet', label: 'Fleet' },
+    { key: 'migo_details', label: 'Migo Details' }
+  ];
+  readonly postingErrorsReportColumns = [
+    { key: 'sales_doc_number', label: 'ATC' },
+    { key: 'trip_id', label: 'Trip ID' },
+    { key: 'quantity', label: 'Qty.' },
+    { key: 'sales_type', label: 'Sales Type' },
+    { key: 'tare_time', label: 'Weigh-In' },
+    { key: 'gross_time', label: 'Weigh-Out' },
+    { key: 'tare', label: 'Tare Weight' },
+    { key: 'gross', label: 'Gross Weight' },
+    { key: 'nett', label: 'Net Weight' },
+    { key: 'error_field', label: 'Error Msg' },
+    { key: 'vehicle', label: 'Truck No.' },
+    { key: 'driver', label: 'Driver' },
+    { key: 'parent_sales_order', label: 'BULK Sales Order' }
+  ];
+  readonly stoPostingErrorsReportColumns = [
+    { key: 'po_doc_number', label: 'ATC' },
+    { key: 'trip_id', label: 'Trip ID' },
+    { key: 'quantity', label: 'Qty.' },
+    { key: 'sales_type', label: 'Sales Type' },
+    { key: 'tare_time', label: 'Weigh-In' },
+    { key: 'gross_time', label: 'Weigh-Out' },
+    { key: 'tare', label: 'Tare Weight' },
+    { key: 'gross', label: 'Gross Weight' },
+    { key: 'nett', label: 'Net Weight' },
+    { key: 'error_field', label: 'Error Msg' },
+    { key: 'vehicle', label: 'Truck No.' },
+    { key: 'driver', label: 'Driver' },
+    { key: 'parent_sales_order', label: 'BULK Sales Order' }
+  ];
 
   readonly currentYear = new Date().getFullYear();
 
@@ -44,12 +154,15 @@ export class AppComponent {
   isLoggingIn = signal(false);
   isLoadingApprovals = signal(false);
   isLoadingActivities = signal(false);
+  isLoadingReports = signal(false);
   activeApprovalId = signal<number | null>(null);
+  activeReport = signal<(typeof this.reportTabs)[number]['id']>('gate');
   confirmation = signal<ConfirmationDialog | null>(null);
   session = signal<UserSession | null>(null);
   notificationCount = signal<number | null>(null);
   pendingApprovals = signal<ApprovalRequest[]>([]);
   recentActivities = signal<RecentActivity[]>([]);
+  reportRows = signal<Record<string, unknown>[]>([]);
   activityCount = signal(5);
   activityLastUpdated = signal<Date | null>(null);
   searchTerm = signal('');
@@ -61,6 +174,16 @@ export class AppComponent {
   };
 
   form: OperationFormModel = this.operationForm.createDefault();
+  reportFilter = {
+    fromDate: '',
+    toDate: '',
+    trxType: '-- select --',
+    product: '',
+    truckStatus: '-- select --',
+    driver: '',
+    Vehicle: '',
+    createdBy: ''
+  };
 
   activeTitle = computed(() => OPERATION_TITLES[this.activeTab()]);
   operationGuidance = computed(() => OPERATION_GUIDANCE[this.activeTab()]);
@@ -120,6 +243,42 @@ export class AppComponent {
     const updated = this.activityLastUpdated();
     return updated ? updated.toLocaleString() : 'Not available';
   });
+  reportColumns = computed<{ key: string; label: string }[]>(() => {
+    if (this.activeReport() === 'gate') {
+      return this.gateReportColumns;
+    }
+
+    if (this.activeReport() === 'material') {
+      return this.materialReportColumns;
+    }
+
+    if (this.activeReport() === 'trip' && this.reportFilter.trxType === 'Trip Closure') {
+      return this.tripClosureReportColumns;
+    }
+
+    if (this.activeReport() === 'trip') {
+      return this.tripCreationReportColumns;
+    }
+
+    if (this.activeReport() === 'posting') {
+      return this.postingErrorsReportColumns;
+    }
+
+    if (this.activeReport() === 'stoPosting') {
+      return this.stoPostingErrorsReportColumns;
+    }
+
+    const row = this.reportRows()[0];
+    return row ? Object.keys(row).slice(0, 12).map((key) => ({ key, label: key })) : [];
+  });
+  reportSectionTitle = computed(() => {
+    if (this.activeReport() === 'trip') {
+      return this.reportFilter.trxType === 'Trip Closure' ? 'Trip Closure Report' : 'Trip Create Report';
+    }
+
+    const active = this.reportTabs.find((report) => report.id === this.activeReport());
+    return active?.label ?? 'Report';
+  });
   canLoadMoreActivities = computed(() => this.recentActivities().length >= this.activityCount() && this.recentActivities().length > 0);
   formErrors = computed<FieldErrors>(() => this.operationForm.validate(this.activeTab(), this.form, this.atcGrades));
   hasFormErrors = computed(() => Object.keys(this.formErrors()).length > 0);
@@ -175,6 +334,10 @@ export class AppComponent {
 
     if (section === 'approvals') {
       this.loadApprovals();
+    }
+
+    if (section === 'reports' && this.reportRows().length === 0) {
+      this.loadReport();
     }
   }
 
@@ -407,6 +570,47 @@ export class AppComponent {
     });
   }
 
+  setReport(report: (typeof this.reportTabs)[number]['id']): void {
+    this.activeReport.set(report);
+    this.reportRows.set([]);
+
+    if (report === 'trip' && this.reportFilter.trxType === '-- select --') {
+      this.reportFilter.trxType = 'Trip Creation';
+    }
+
+    if (report !== 'trip' && this.tripTransactionTypes.includes(this.reportFilter.trxType)) {
+      this.reportFilter.trxType = '-- select --';
+    }
+  }
+
+  loadReport(): void {
+    if (!this.session()?.user_id) {
+      this.toast.set('Please log in before loading reports.');
+      this.toastIsError.set(true);
+      return;
+    }
+
+    this.toast.set('');
+    this.toastIsError.set(false);
+    this.isLoadingReports.set(true);
+
+    const reportRequest = this.createReportRequest();
+    reportRequest.pipe(finalize(() => this.isLoadingReports.set(false))).subscribe({
+      next: (response) => {
+        this.reportRows.set(response.data ?? []);
+        if ((response.data ?? []).length === 0) {
+          this.toast.set('No report records found for the selected filters.');
+          this.toastIsError.set(false);
+        }
+      },
+      error: (error) => {
+        this.reportRows.set([]);
+        this.toastIsError.set(true);
+        this.toast.set(this.api.getErrorMessage(error));
+      }
+    });
+  }
+
   loadMoreActivities(): void {
     this.activityCount.update((count) => count + 5);
     this.loadRecentActivities();
@@ -471,6 +675,38 @@ export class AppComponent {
         this.toast.set(this.api.getErrorMessage(error));
       }
     });
+  }
+
+  private createReportRequest(): Observable<ReportDataResponse> {
+    const base = {
+      fromDate: this.reportFilter.fromDate,
+      toDate: this.reportFilter.toDate
+    };
+
+    switch (this.activeReport()) {
+      case 'material':
+        return this.api.getMaterialReport({ ...base, product: this.reportFilter.product });
+      case 'trip':
+        return this.api.getTripDetailsReportDataFilter({
+          ...base,
+          trxType: this.reportFilter.trxType === '-- select --' ? 'Trip Creation' : this.reportFilter.trxType,
+          driver: this.reportFilter.driver,
+          truckStatus: this.reportFilter.truckStatus,
+          Vehicle: this.reportFilter.Vehicle,
+          createdBy: this.reportFilter.createdBy
+        });
+      case 'posting':
+        return this.api.getReportPostingErrors(base);
+      case 'stoPosting':
+        return this.api.getReportSTOPostingErrors(base);
+      default:
+        return this.api.getReportDataFilter({
+          ...base,
+          trxType: this.reportFilter.trxType,
+          product: this.reportFilter.product,
+          truckStatus: this.reportFilter.truckStatus
+        });
+    }
   }
 
   private normalizedSearch(): string {

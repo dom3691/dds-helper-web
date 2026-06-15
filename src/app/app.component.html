@@ -365,6 +365,151 @@
         <p *ngIf="!isLoadingApprovals() && pendingApprovals().length > 0 && filteredApprovals().length === 0" class="empty-state">No approval requests match your search.</p>
       </div>
     </section>
+
+    <section *ngIf="activeSection() === 'reports'" class="reports-workspace panel">
+      <header class="panel-header">
+        <div>
+          <p class="eyebrow">Reports</p>
+          <h2>Reports Console</h2>
+          <span>Load gate, material, trip, and posting-error reports by date range.</span>
+        </div>
+        <button class="ghost-button" type="button" (click)="loadReport()" [disabled]="isLoadingReports()">
+          {{ isLoadingReports() ? 'Loading...' : 'Refresh' }}
+        </button>
+      </header>
+
+      <div class="tabs report-tabs" role="tablist" aria-label="Report type">
+        <button *ngFor="let report of reportTabs" type="button" [class.active]="activeReport() === report.id" (click)="setReport(report.id)">
+          {{ report.label }}
+        </button>
+      </div>
+
+      <form class="report-filter-form" (ngSubmit)="loadReport()">
+        <label>
+          <span>From Date</span>
+          <input [(ngModel)]="reportFilter.fromDate" name="reportFromDate" type="date">
+        </label>
+
+        <label>
+          <span>To Date</span>
+          <input [(ngModel)]="reportFilter.toDate" name="reportToDate" type="date">
+        </label>
+
+        <label *ngIf="activeReport() === 'gate' || activeReport() === 'trip'">
+          <span>Transaction Type</span>
+          <select [(ngModel)]="reportFilter.trxType" name="reportTrxType">
+            <option>-- select --</option>
+            <option *ngFor="let type of activeReport() === 'gate' ? gateTransactionTypes : []">{{ type }}</option>
+            <option *ngFor="let type of activeReport() === 'trip' ? tripTransactionTypes : []">{{ type }}</option>
+          </select>
+        </label>
+
+        <label *ngIf="activeReport() === 'gate' || activeReport() === 'material'">
+          <span>Product</span>
+          <input [(ngModel)]="reportFilter.product" name="reportProduct" placeholder="All products">
+        </label>
+
+        <label *ngIf="activeReport() === 'gate'">
+          <span>Status</span>
+          <select [(ngModel)]="reportFilter.truckStatus" name="reportTruckStatus">
+            <option>-- select --</option>
+            <option *ngFor="let status of gateTruckStatuses">{{ status }}</option>
+          </select>
+        </label>
+
+        <label *ngIf="activeReport() === 'trip'">
+          <span>Status</span>
+          <select [(ngModel)]="reportFilter.truckStatus" name="reportTruckStatus">
+            <option>-- select --</option>
+            <option *ngFor="let status of tripTruckStatuses">{{ status }}</option>
+          </select>
+        </label>
+
+        <label *ngIf="activeReport() === 'trip'">
+          <span>Driver ID</span>
+          <input [(ngModel)]="reportFilter.driver" name="reportDriver" placeholder="All drivers">
+        </label>
+
+        <label *ngIf="activeReport() === 'trip'">
+          <span>Cab Number</span>
+          <input [(ngModel)]="reportFilter.Vehicle" name="reportVehicle" placeholder="All cab numbers">
+        </label>
+
+        <label *ngIf="activeReport() === 'trip'">
+          <span>Operator</span>
+          <input [(ngModel)]="reportFilter.createdBy" name="reportCreatedBy" placeholder="All operators">
+        </label>
+
+        <div class="report-actions">
+          <p *ngIf="toast()" class="toast" [class.error]="toastIsError()">{{ toast() }}</p>
+          <button class="primary" type="submit" [disabled]="isLoadingReports()">
+            {{ isLoadingReports() ? 'Loading...' : 'GENERATE REPORT' }}
+          </button>
+        </div>
+      </form>
+
+      <ng-container *ngIf="activeReport() !== 'trip'; else tripReportTables">
+        <div class="report-section-title">
+          {{ reportSectionTitle() }}
+        </div>
+
+        <div class="report-table" role="table">
+          <div *ngIf="reportColumns().length > 0" class="report-row report-head" role="row" [style.--report-columns]="reportColumns().length">
+            <span *ngFor="let column of reportColumns()">{{ column.label }}</span>
+          </div>
+
+          <div *ngFor="let row of reportRows().slice(0, 100)" class="report-row" role="row" [style.--report-columns]="reportColumns().length">
+            <span *ngFor="let column of reportColumns()">{{ row[column.key] ?? '--' }}</span>
+          </div>
+
+          <p *ngIf="isLoadingReports()" class="empty-state">Loading report data...</p>
+          <p *ngIf="!isLoadingReports() && reportRows().length === 0" class="empty-state">No report data loaded.</p>
+        </div>
+      </ng-container>
+
+      <ng-template #tripReportTables>
+        <div class="report-section-title">
+          Trip Create Report
+        </div>
+
+        <div class="report-table" role="table">
+          <div class="report-row report-head" role="row" [style.--report-columns]="tripCreationReportColumns.length">
+            <span *ngFor="let column of tripCreationReportColumns">{{ column.label }}</span>
+          </div>
+
+          <div *ngFor="let row of reportFilter.trxType === 'Trip Creation' ? reportRows().slice(0, 100) : []" class="report-row" role="row" [style.--report-columns]="tripCreationReportColumns.length">
+            <span *ngFor="let column of tripCreationReportColumns">{{ row[column.key] ?? '--' }}</span>
+          </div>
+
+          <p *ngIf="isLoadingReports() && reportFilter.trxType === 'Trip Creation'" class="empty-state">Loading trip create report...</p>
+          <p *ngIf="!isLoadingReports() && reportFilter.trxType !== 'Trip Creation'" class="empty-state">No trip create report data loaded.</p>
+          <p *ngIf="!isLoadingReports() && reportFilter.trxType === 'Trip Creation' && reportRows().length === 0" class="empty-state">No trip create report data loaded.</p>
+        </div>
+
+        <div class="report-section-title">
+          Trip Closure Report
+        </div>
+
+        <div class="report-table" role="table">
+          <div class="report-row report-head" role="row" [style.--report-columns]="tripClosureReportColumns.length">
+            <span *ngFor="let column of tripClosureReportColumns">{{ column.label }}</span>
+          </div>
+
+          <div *ngFor="let row of reportFilter.trxType === 'Trip Closure' ? reportRows().slice(0, 100) : []" class="report-row" role="row" [style.--report-columns]="tripClosureReportColumns.length">
+            <span *ngFor="let column of tripClosureReportColumns">{{ row[column.key] ?? '--' }}</span>
+          </div>
+
+          <p *ngIf="isLoadingReports() && reportFilter.trxType === 'Trip Closure'" class="empty-state">Loading trip closure report...</p>
+          <p *ngIf="!isLoadingReports() && reportFilter.trxType !== 'Trip Closure'" class="empty-state">No trip closure report data loaded.</p>
+          <p *ngIf="!isLoadingReports() && reportFilter.trxType === 'Trip Closure' && reportRows().length === 0" class="empty-state">No trip closure report data loaded.</p>
+        </div>
+      </ng-template>
+
+      <footer class="activity-footer">
+        <span>Showing {{ reportRows().length > 100 ? 100 : reportRows().length }} of {{ reportRows().length }} records</span>
+        <span *ngIf="reportRows().length > 100">Refine the filters to narrow the report.</span>
+      </footer>
+    </section>
   </section>
 </main>
 
