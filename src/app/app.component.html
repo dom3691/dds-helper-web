@@ -63,19 +63,6 @@
         <span></span><span></span><span></span>
       </button>
 
-      <label class="search-box">
-        <span class="search-icon"></span>
-        <input type="search" [ngModel]="searchTerm()" (ngModelChange)="updateSearch($event)" name="globalSearch" placeholder="Search approvals, activity, ATC, users...">
-        <button *ngIf="searchTerm()" class="search-clear" type="button" aria-label="Clear search" (click)="clearSearch()">x</button>
-        <kbd>Ctrl K</kbd>
-      </label>
-
-      <button class="plant-selector" type="button">
-        <span class="building-icon"></span>
-        {{ plantName() }}
-        <span class="chevron"></span>
-      </button>
-
       <button class="notification" type="button" aria-label="Notifications">
         <span class="bell"></span>
         <b *ngIf="notificationCount() !== null">{{ notificationCount() }}</b>

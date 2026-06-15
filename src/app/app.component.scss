@@ -4,14 +4,32 @@
 }
 
 .login-shell {
+  position: relative;
+  overflow: hidden;
   display: grid;
   place-items: center;
   min-height: 100vh;
   padding: 24px;
-  background: #f4f6fb;
+  background:
+    linear-gradient(90deg, rgba(8, 10, 36, 0.76), rgba(8, 10, 36, 0.48)),
+    linear-gradient(0deg, rgba(8, 10, 36, 0.2), rgba(8, 10, 36, 0.2)),
+    url("../assets/cement-plant-login-bg.png") center / cover no-repeat;
+  animation: loginBackgroundDrift 28s ease-in-out infinite alternate;
+}
+
+@keyframes loginBackgroundDrift {
+  from {
+    background-position: center center;
+  }
+
+  to {
+    background-position: 54% center;
+  }
 }
 
 .login-card {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1fr);
   width: min(920px, 100%);
@@ -32,9 +50,9 @@
   background: #11143a;
 
   img {
-    width: 150px;
-    padding: 18px;
-    border-radius: 10px;
+    width: min(340px, 100%);
+    padding: 34px;
+    border-radius: 12px;
     background: #fff;
   }
 
@@ -120,7 +138,7 @@
 
   img {
     display: block;
-    width: 112px;
+    width: min(204px, 100%);
     height: auto;
     margin: 0 auto 18px;
     filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.24));
@@ -303,6 +321,10 @@
   backdrop-filter: blur(18px);
 }
 
+.topbar .notification {
+  margin-left: auto;
+}
+
 .menu-button,
 .notification,
 .profile,
@@ -456,71 +478,6 @@
 .kpi-grid,
 .content-grid {
   padding: 24px;
-}
-
-.login-panel {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(420px, 1.4fr);
-  gap: 22px;
-  margin: 24px 24px 0;
-  padding: 22px;
-  border: 1px solid rgba(23, 27, 77, 0.18);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-
-  h2,
-  p,
-  span {
-    margin: 0;
-  }
-
-  p {
-    color: var(--primary);
-    font-weight: 700;
-    text-transform: uppercase;
-    font-size: 12px;
-    letter-spacing: 0.04em;
-  }
-
-  h2 {
-    margin-top: 8px;
-    font-size: 26px;
-    line-height: 1.2;
-    letter-spacing: 0;
-  }
-
-  > div span {
-    display: block;
-    margin-top: 8px;
-    color: var(--muted);
-  }
-
-  form {
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 14px;
-    align-items: end;
-  }
-
-  label {
-    display: grid;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  input {
-    height: 42px;
-    padding: 0 14px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    outline-color: var(--primary);
-  }
-
-  .toast {
-    grid-column: 1 / -1;
-  }
 }
 
 .kpi-grid {
@@ -1270,7 +1227,7 @@
   }
 
   .brand img {
-    width: 62px;
+    width: 78px;
   }
 
   .nav-list button {
@@ -1326,14 +1283,6 @@
   .kpi-grid,
   .operation-form {
     grid-template-columns: 1fr;
-  }
-
-  .login-panel {
-    grid-template-columns: 1fr;
-
-    form {
-      grid-template-columns: 1fr;
-    }
   }
 
   .table-row {
