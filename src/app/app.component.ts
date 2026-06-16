@@ -18,6 +18,17 @@ import {
 import { OperationFormModel, OperationFormService } from './core/operation-form.service';
 import { OperationRequestService } from './core/operation-request.service';
 
+interface ReportFilter {
+  fromDate: string;
+  toDate: string;
+  trxType: string | null;
+  product: string;
+  truckStatus: string | null;
+  driver: string;
+  Vehicle: string;
+  createdBy: string;
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -39,7 +50,7 @@ export class AppComponent {
     { id: 'posting', label: 'Posting Errors Report' },
     { id: 'stoPosting', label: 'STO Posting Errors Report' }
   ] as const;
-  readonly gateTruckStatuses = ['Entry Allowed.', 'Weigh-In Successful.', 'Weighed Out Successfully', 'Cancelled'];
+  readonly gateTruckStatuses = ['Entry Allowed', 'Weigh-In Successful', 'Weighed Out Successfully', 'Cancelled'];
   readonly gateTransactionTypes = ['ATC', 'Material'];
   readonly tripTruckStatuses = ['Created', 'Approved', 'Dispatched', 'Fuel_Posted', 'CNG_Posted'];
   readonly tripTransactionTypes = ['Trip Creation', 'Trip Closure', 'Trip Cancellation'];
@@ -174,12 +185,12 @@ export class AppComponent {
   };
 
   form: OperationFormModel = this.operationForm.createDefault();
-  reportFilter = {
+  reportFilter: ReportFilter = {
     fromDate: '',
     toDate: '',
-    trxType: '-- select --',
+    trxType: null,
     product: '',
-    truckStatus: '-- select --',
+    truckStatus: null,
     driver: '',
     Vehicle: '',
     createdBy: ''
@@ -574,12 +585,16 @@ export class AppComponent {
     this.activeReport.set(report);
     this.reportRows.set([]);
 
-    if (report === 'trip' && this.reportFilter.trxType === '-- select --') {
+    if (report === 'trip' && !this.reportFilter.trxType) {
       this.reportFilter.trxType = 'Trip Creation';
     }
 
-    if (report !== 'trip' && this.tripTransactionTypes.includes(this.reportFilter.trxType)) {
-      this.reportFilter.trxType = '-- select --';
+    if (
+      report !== 'trip' &&
+      this.reportFilter.trxType &&
+      this.tripTransactionTypes.includes(this.reportFilter.trxType)
+    ) {
+      this.reportFilter.trxType = null;
     }
   }
 
@@ -689,9 +704,9 @@ export class AppComponent {
       case 'trip':
         return this.api.getTripDetailsReportDataFilter({
           ...base,
-          trxType: this.reportFilter.trxType === '-- select --' ? 'Trip Creation' : this.reportFilter.trxType,
+          trxType: this.reportFilter.trxType ?? 'Trip Creation',
           driver: this.reportFilter.driver,
-          truckStatus: this.reportFilter.truckStatus,
+          truckStatus: this.reportFilter.truckStatus ?? undefined,
           Vehicle: this.reportFilter.Vehicle,
           createdBy: this.reportFilter.createdBy
         });
@@ -702,9 +717,9 @@ export class AppComponent {
       default:
         return this.api.getReportDataFilter({
           ...base,
-          trxType: this.reportFilter.trxType,
+          trxType: this.reportFilter.trxType ?? undefined,
           product: this.reportFilter.product,
-          truckStatus: this.reportFilter.truckStatus
+          truckStatus: this.reportFilter.truckStatus ?? undefined
         });
     }
   }
