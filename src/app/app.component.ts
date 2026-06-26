@@ -157,7 +157,6 @@ export class AppComponent implements OnDestroy {
   ];
 
   readonly currentYear = new Date().getFullYear();
-
   activeSection = signal<WorkspaceSection>('operations');
   activeTab = signal<OperationTab>('swap');
   toast = signal('');
