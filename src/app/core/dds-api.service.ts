@@ -45,6 +45,7 @@ export interface UserSession {
   canApproveTare: string;
   token: string;
   tokenExpiresAt: string | null;
+  lastActivityAt: string;
 }
 
 export interface AtcRequest {
@@ -182,7 +183,8 @@ export class DdsApiService {
             can_approve: response.can_approve,
             canApproveTare: response.canApproveTare,
             token: response.token,
-            tokenExpiresAt: response.tokenExpiresAt
+            tokenExpiresAt: response.tokenExpiresAt,
+            lastActivityAt: new Date().toISOString()
           });
         }
       })
@@ -197,6 +199,25 @@ export class DdsApiService {
   clearSession(): void {
     localStorage.removeItem(this.sessionKey);
     this.sessionSubject.next(null);
+  }
+
+  updateSessionActivity(activityDate = new Date()): void {
+    const session = this.readSession();
+    if (!session) {
+      return;
+    }
+
+    localStorage.setItem(this.sessionKey, JSON.stringify({ ...session, lastActivityAt: activityDate.toISOString() }));
+  }
+
+  getLastActivityAt(): Date | null {
+    const session = this.readSession();
+    if (!session?.lastActivityAt) {
+      return null;
+    }
+
+    const activityDate = new Date(session.lastActivityAt);
+    return Number.isNaN(activityDate.getTime()) ? null : activityDate;
   }
 
   doATCSwap(payload: DoATCSwapRequest): Observable<HelperResponse> {

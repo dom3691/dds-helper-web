@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, finalize } from 'rxjs';
 import { ApprovalRequest, DdsApiService, HelperResponse, RecentActivity, ReportDataResponse, UserSession } from './core/dds-api.service';
@@ -36,9 +36,11 @@ interface ReportFilter {
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })
-export class AppComponent {
+export class AppComponent implements OnDestroy {
   private readonly operationForm = inject(OperationFormService);
   private readonly operationRequests = inject(OperationRequestService);
+  private readonly inactivityTimeoutMs = 2 * 60 * 1000;
+  private inactivityTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   readonly operationTabs = OPERATION_TABS;
   readonly navItems = NAV_ITEMS;
@@ -314,28 +316,46 @@ export class AppComponent {
   });
 
   constructor(private readonly api: DdsApiService) {
-    this.session.set(this.api.session);
-    if (this.api.session?.user_id) {
-      this.form.user_id = this.api.session.user_id;
-      this.form.plant = this.api.session.currentPlant ?? '';
-      this.loadApprovals();
-      this.loadRecentActivities();
-    }
-
     this.api.session$.subscribe((session) => {
       this.session.set(session);
       this.form.user_id = session?.user_id ?? 0;
       this.form.plant = this.form.plant || session?.currentPlant || '';
       this.ensureVisibleTab();
       if (session?.user_id) {
+        if (this.isSessionInactive()) {
+          this.logoutDueToInactivity();
+          return;
+        }
+
+        this.api.updateSessionActivity();
+        this.scheduleInactivityLogout();
         this.loadApprovals();
         this.loadRecentActivities();
       } else {
+        this.clearInactivityLogout();
         this.pendingApprovals.set([]);
         this.recentActivities.set([]);
         this.activeSection.set('operations');
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.clearInactivityLogout();
+  }
+
+  @HostListener('document:click')
+  @HostListener('document:keydown')
+  @HostListener('document:mousemove')
+  @HostListener('document:scroll')
+  @HostListener('document:touchstart')
+  refreshSessionActivity(): void {
+    if (!this.session()?.user_id) {
+      return;
+    }
+
+    this.api.updateSessionActivity();
+    this.scheduleInactivityLogout();
   }
 
   setSection(section: WorkspaceSection): void {
@@ -347,9 +367,6 @@ export class AppComponent {
       this.loadApprovals();
     }
 
-    if (section === 'reports' && this.reportRows().length === 0) {
-      this.loadReport();
-    }
   }
 
   setTab(tab: OperationTab): void {
@@ -447,6 +464,7 @@ export class AppComponent {
 
   logout(): void {
     this.confirmation.set(null);
+    this.clearInactivityLogout();
     this.api.logout().subscribe({
       next: () => {
         this.toastIsError.set(false);
@@ -737,6 +755,58 @@ export class AppComponent {
     if (tabs.length > 0 && !tabs.some((tab) => tab.id === this.activeTab())) {
       this.activeTab.set(tabs[0].id);
     }
+  }
+
+  private scheduleInactivityLogout(): void {
+    this.clearInactivityLogout();
+
+    const lastActivityAt = this.api.getLastActivityAt() ?? new Date();
+    const remainingMs = this.inactivityTimeoutMs - this.getInactiveDurationMs(lastActivityAt);
+
+    if (remainingMs <= 0) {
+      this.logoutDueToInactivity();
+      return;
+    }
+
+    this.inactivityTimeoutId = setTimeout(() => this.logoutDueToInactivity(), remainingMs);
+  }
+
+  private clearInactivityLogout(): void {
+    if (this.inactivityTimeoutId) {
+      clearTimeout(this.inactivityTimeoutId);
+      this.inactivityTimeoutId = null;
+    }
+  }
+
+  private logoutDueToInactivity(): void {
+    if (!this.session()?.user_id) {
+      this.clearInactivityLogout();
+      return;
+    }
+
+    this.confirmation.set(null);
+    this.clearInactivityLogout();
+    this.api.logout().subscribe({
+      next: () => {
+        this.toastIsError.set(false);
+        this.toast.set('You have been logged out after 2 minutes of inactivity.');
+        this.recentActivities.set([]);
+      },
+      error: () => {
+        this.api.clearSession();
+        this.toastIsError.set(false);
+        this.toast.set('You have been logged out after 2 minutes of inactivity.');
+      }
+    });
+  }
+
+  private isSessionInactive(): boolean {
+    const lastActivityAt = this.api.getLastActivityAt();
+    return lastActivityAt !== null && this.getInactiveDurationMs(lastActivityAt) >= this.inactivityTimeoutMs;
+  }
+
+  private getInactiveDurationMs(lastActivityAt: Date): number {
+    return Date.now() - lastActivityAt.getTime();
   }
 
 }

@@ -373,9 +373,6 @@
           <h2>Reports Console</h2>
           <span>Load gate, material, trip, and posting-error reports by date range.</span>
         </div>
-        <button class="ghost-button" type="button" (click)="loadReport()" [disabled]="isLoadingReports()">
-          {{ isLoadingReports() ? 'Loading...' : 'Refresh' }}
-        </button>
       </header>
 
       <div class="tabs report-tabs" role="tablist" aria-label="Report type">
